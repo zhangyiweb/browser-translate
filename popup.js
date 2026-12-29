@@ -6,6 +6,8 @@ const DEFAULT_SETTINGS = {
     "你是一名专业的中英双语翻译专家。请将用户提供的英文内容准确、自然、流畅地翻译为简体中文。保留专有名词、技术术语、代码标识符和数字的准确性，不要添加解释、注释或多余内容，只输出译文。",
   autoTranslate: false,
   styleTheme: "highlight",
+  textColor: "",
+  accentColor: "",
   concurrency: 4,
   batchSize: 1,
   temperature: 0.2,
@@ -24,6 +26,100 @@ let currentTab = null;
 let currentHost = "";
 let settings = { ...DEFAULT_SETTINGS };
 let availableModels = [];
+let colorSaveTimer = null;
+
+function normalizeHexColor(val) {
+  if (typeof val !== "string") return "";
+  const trimmed = val.trim();
+  return /^#[0-9a-f]{6}$/i.test(trimmed) ? trimmed.toLowerCase() : "";
+}
+
+function hexToRgb(hex) {
+  const clean = hex.slice(1);
+  return {
+    r: parseInt(clean.slice(0, 2), 16),
+    g: parseInt(clean.slice(2, 4), 16),
+    b: parseInt(clean.slice(4, 6), 16)
+  };
+}
+
+function renderColorControls() {
+  const theme = settings.styleTheme || "highlight";
+  const textColor = normalizeHexColor(settings.textColor);
+  const accentColor = normalizeHexColor(settings.accentColor);
+
+  const updateGroup = (containerId, pickerId, wrapId, labelId, activeColor, fallbackPickerHex) => {
+    const swatches = document.querySelectorAll(`#${containerId} .swatch:not(.swatch-picker)`);
+    let matchedPreset = false;
+    swatches.forEach((btn) => {
+      const c = normalizeHexColor(btn.dataset.color || "");
+      const isActive = c === activeColor;
+      if (isActive && activeColor) matchedPreset = true;
+      btn.classList.toggle("active", isActive);
+    });
+
+    const picker = $(pickerId);
+    const wrap = $(wrapId);
+    const isCustom = Boolean(activeColor && !matchedPreset);
+    picker.value = activeColor || fallbackPickerHex;
+    wrap.classList.toggle("active", isCustom);
+    wrap.classList.toggle("custom-active", isCustom);
+    if (isCustom) {
+      wrap.style.setProperty("--picked-color", activeColor);
+    } else {
+      wrap.style.removeProperty("--picked-color");
+    }
+
+    $(labelId).textContent = activeColor ? activeColor.toUpperCase() : "默认";
+  };
+
+  updateGroup(
+    "text-color-swatches",
+    "text-color-picker",
+    "text-color-picker-wrap",
+    "text-color-label",
+    textColor,
+    "#2563eb"
+  );
+  updateGroup(
+    "accent-color-swatches",
+    "accent-color-picker",
+    "accent-color-picker-wrap",
+    "accent-color-label",
+    accentColor,
+    "#3b82f6"
+  );
+
+  const accentRow = $("accent-color-row");
+  accentRow.classList.toggle("muted", theme === "subtle");
+  accentRow.title = theme === "subtle" ? "「简约弱化」样式仅生效文字色" : "";
+
+  const preview = $("style-preview-trans");
+  preview.setAttribute("data-theme", theme);
+  preview.style.color = textColor || "";
+
+  if (accentColor) {
+    const { r, g, b } = hexToRgb(accentColor);
+    preview.style.setProperty("--preview-accent", accentColor);
+    preview.style.setProperty("--preview-accent-highlight", `rgba(${r}, ${g}, ${b}, 0.16)`);
+    preview.style.setProperty("--preview-accent-quote", `rgba(${r}, ${g}, ${b}, 0.08)`);
+    preview.style.setProperty("--preview-accent-underline", `rgba(${r}, ${g}, ${b}, 0.65)`);
+  } else {
+    preview.style.removeProperty("--preview-accent");
+    preview.style.removeProperty("--preview-accent-highlight");
+    preview.style.removeProperty("--preview-accent-quote");
+    preview.style.removeProperty("--preview-accent-underline");
+  }
+}
+
+function scheduleColorSave(partial) {
+  settings = { ...settings, ...partial };
+  renderColorControls();
+  clearTimeout(colorSaveTimer);
+  colorSaveTimer = setTimeout(() => {
+    chrome.storage.local.set(partial);
+  }, 80);
+}
 
 function formatNumber(n) {
   return Number(n || 0).toLocaleString("zh-CN");
@@ -155,6 +251,7 @@ function renderSettingsForm() {
   document.querySelectorAll(".theme-chip").forEach((chip) => {
     chip.classList.toggle("active", chip.dataset.theme === (settings.styleTheme || "highlight"));
   });
+  renderColorControls();
 
   $("config-warning").classList.toggle("hidden", !isNeedsConfig(settings));
   renderTokenStats(null, settings.tokenStats || DEFAULT_SETTINGS.tokenStats);
@@ -316,6 +413,45 @@ function bindEvents() {
     chip.addEventListener("click", async () => {
       await savePartialSettings({ styleTheme: chip.dataset.theme });
     });
+  });
+
+  document
+    .querySelectorAll("#text-color-swatches .swatch:not(.swatch-picker)")
+    .forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        await savePartialSettings({ textColor: normalizeHexColor(btn.dataset.color || "") });
+      });
+    });
+
+  document
+    .querySelectorAll("#accent-color-swatches .swatch:not(.swatch-picker)")
+    .forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        await savePartialSettings({ accentColor: normalizeHexColor(btn.dataset.color || "") });
+      });
+    });
+
+  $("text-color-picker").addEventListener("input", (e) => {
+    scheduleColorSave({ textColor: normalizeHexColor(e.target.value) });
+  });
+
+  $("text-color-picker").addEventListener("change", async (e) => {
+    clearTimeout(colorSaveTimer);
+    await savePartialSettings({ textColor: normalizeHexColor(e.target.value) });
+  });
+
+  $("accent-color-picker").addEventListener("input", (e) => {
+    scheduleColorSave({ accentColor: normalizeHexColor(e.target.value) });
+  });
+
+  $("accent-color-picker").addEventListener("change", async (e) => {
+    clearTimeout(colorSaveTimer);
+    await savePartialSettings({ accentColor: normalizeHexColor(e.target.value) });
+  });
+
+  $("reset-colors-btn").addEventListener("click", async () => {
+    clearTimeout(colorSaveTimer);
+    await savePartialSettings({ textColor: "", accentColor: "" });
   });
 
   $("auto-translate-toggle").addEventListener("change", async (e) => {

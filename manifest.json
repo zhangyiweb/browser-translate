@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "双语沉浸翻译 (Custom LLM)",
-  "version": "1.1.5",
-  "description": "类似沉浸式翻译的浏览器扩展：自动在每个英文段落下方生成中文对照译文，支持自定义 OpenAI 兼容大模型接口。",
+  "name": "ZY Translate",
+  "version": "1.2.0",
+  "description": "ZY Translate：自动在英文网页段落下方生成中文对照译文，支持自定义 OpenAI 兼容大模型接口与译文样式配色。",
   "permissions": [
     "storage",
     "activeTab",
@@ -17,7 +17,7 @@
     "128": "icons/icon128.png"
   },
   "action": {
-    "default_title": "双语沉浸翻译",
+    "default_title": "ZY Translate",
     "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/icon16.png",
@@ -52,7 +52,7 @@
         "default": "Alt+T",
         "mac": "Alt+T"
       },
-      "description": "切换当前页面的双语翻译"
+      "description": "切换当前页面的 ZY Translate 翻译"
     }
   }
 }

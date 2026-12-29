@@ -6,6 +6,8 @@ const DEFAULT_SETTINGS = {
     "你是一名专业的中英双语翻译专家。请将用户提供的英文内容准确、自然、流畅地翻译为简体中文。保留专有名词、技术术语、代码标识符和数字的准确性，不要添加解释、注释或多余内容，只输出译文。",
   autoTranslate: false,
   styleTheme: "highlight", // highlight | subtle | quote | underline
+  textColor: "",
+  accentColor: "",
   concurrency: 4,
   batchSize: 1,
   temperature: 0.2,
@@ -959,7 +961,7 @@ async function startTabTranslation(tabId, { silent = false, retranslate = false 
       st.noticeSent = true;
       setTabNotice(
         tabId,
-        st.foundAny ? "已开启双语沉浸翻译" : "当前页面未检测到需要翻译的英文段落",
+        st.foundAny ? "已开启 ZY Translate 翻译" : "当前页面未检测到需要翻译的英文段落",
         st.foundAny ? "ok" : "warn"
       );
     }, 280);
@@ -1053,7 +1055,7 @@ chrome.runtime.onInstalled.addListener(async () => {
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({
       id: "bt-toggle-translate",
-      title: "双语沉浸翻译：翻译/恢复当前页面",
+      title: "ZY Translate：翻译/恢复当前页面",
       contexts: ["page", "selection", "frame"]
     });
   });
@@ -1172,7 +1174,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             clearTimeout(st.noticeTimer);
             st.noticeTimer = null;
           }
-          setTabNotice(tabId, "已开启双语沉浸翻译", "ok");
+          setTabNotice(tabId, "已开启 ZY Translate 翻译", "ok");
         }
       }
     }

@@ -3,16 +3,16 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>双语沉浸翻译</title>
+    <title>ZY Translate</title>
     <link rel="stylesheet" href="popup.css" />
   </head>
   <body>
     <div class="app">
       <header class="header">
         <div class="brand">
-          <div class="logo">译</div>
+          <div class="logo">ZY</div>
           <div>
-            <h1>双语沉浸翻译</h1>
+            <h1>ZY Translate</h1>
             <p class="subtitle">自定义 OpenAI 大模型</p>
           </div>
         </div>
@@ -67,6 +67,50 @@
           <button class="theme-chip" data-theme="subtle" type="button">简约弱化</button>
           <button class="theme-chip" data-theme="quote" type="button">左侧竖线</button>
           <button class="theme-chip" data-theme="underline" type="button">虚线标记</button>
+        </div>
+
+        <div class="color-card">
+          <div class="color-card-header">
+            <span>自定义颜色</span>
+            <button id="reset-colors-btn" class="link-btn" type="button">恢复默认</button>
+          </div>
+
+          <div class="color-row">
+            <span class="color-row-label">文字色</span>
+            <div class="swatch-group" id="text-color-swatches">
+              <button class="swatch swatch-auto" data-color="" type="button" title="跟随网页默认"></button>
+              <button class="swatch" data-color="#2563eb" style="--swatch:#2563eb" type="button" title="海蓝"></button>
+              <button class="swatch" data-color="#0f766e" style="--swatch:#0f766e" type="button" title="青绿"></button>
+              <button class="swatch" data-color="#7c3aed" style="--swatch:#7c3aed" type="button" title="紫罗兰"></button>
+              <button class="swatch" data-color="#c2410c" style="--swatch:#c2410c" type="button" title="暖橙"></button>
+              <button class="swatch" data-color="#475569" style="--swatch:#475569" type="button" title="石板灰"></button>
+              <label class="swatch swatch-picker" id="text-color-picker-wrap" title="自由选色">
+                <input type="color" id="text-color-picker" value="#2563eb" />
+              </label>
+            </div>
+            <span class="color-hex" id="text-color-label">默认</span>
+          </div>
+
+          <div class="color-row" id="accent-color-row">
+            <span class="color-row-label">底色/线色</span>
+            <div class="swatch-group" id="accent-color-swatches">
+              <button class="swatch swatch-auto" data-color="" type="button" title="使用样式默认色"></button>
+              <button class="swatch" data-color="#facc15" style="--swatch:#facc15" type="button" title="暖黄"></button>
+              <button class="swatch" data-color="#3b82f6" style="--swatch:#3b82f6" type="button" title="天蓝"></button>
+              <button class="swatch" data-color="#10b981" style="--swatch:#10b981" type="button" title="薄荷绿"></button>
+              <button class="swatch" data-color="#a855f7" style="--swatch:#a855f7" type="button" title="淡紫"></button>
+              <button class="swatch" data-color="#f43f5e" style="--swatch:#f43f5e" type="button" title="玫红"></button>
+              <label class="swatch swatch-picker" id="accent-color-picker-wrap" title="自由选色">
+                <input type="color" id="accent-color-picker" value="#3b82f6" />
+              </label>
+            </div>
+            <span class="color-hex" id="accent-color-label">默认</span>
+          </div>
+
+          <div class="style-preview">
+            <div class="preview-orig">Hello, welcome to ZY Translate.</div>
+            <div class="preview-trans" id="style-preview-trans">你好，欢迎使用 ZY Translate。</div>
+          </div>
         </div>
 
         <div class="divider"></div>

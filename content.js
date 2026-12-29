@@ -8,6 +8,8 @@
     model: "",
     autoTranslate: false,
     styleTheme: "highlight",
+    textColor: "",
+    accentColor: "",
     batchSize: 1,
     excludedHosts: []
   };
@@ -783,7 +785,7 @@
       if (elements.length === 0) {
         reportNotice("当前页面未检测到需要翻译的英文段落", "warn");
       } else {
-        reportNotice("已开启双语沉浸翻译", "ok");
+        reportNotice("已开启 ZY Translate 翻译", "ok");
       }
     }
 
@@ -820,6 +822,52 @@
     stats = { total: 0, done: 0, inFlight: 0, errors: 0 };
     pageTokens = { promptTokens: 0, completionTokens: 0, totalTokens: 0 };
     startTranslation({ silent, scanSeq });
+  }
+
+  function normalizeHexColor(val) {
+    if (typeof val !== "string") return "";
+    const trimmed = val.trim();
+    return /^#[0-9a-f]{6}$/i.test(trimmed) ? trimmed.toLowerCase() : "";
+  }
+
+  function hexToRgb(hex) {
+    const clean = hex.slice(1);
+    return {
+      r: parseInt(clean.slice(0, 2), 16),
+      g: parseInt(clean.slice(2, 4), 16),
+      b: parseInt(clean.slice(4, 6), 16)
+    };
+  }
+
+  function applyCustomColors(textColor, accentColor) {
+    const root = document.documentElement;
+    const validText = normalizeHexColor(textColor);
+    const validAccent = normalizeHexColor(accentColor);
+
+    if (validText) {
+      root.setAttribute("data-bt-custom-text", "true");
+      root.style.setProperty("--bt-text-color", validText);
+    } else {
+      root.removeAttribute("data-bt-custom-text");
+      root.style.removeProperty("--bt-text-color");
+    }
+
+    if (validAccent) {
+      const { r, g, b } = hexToRgb(validAccent);
+      root.style.setProperty("--bt-accent-color", validAccent);
+      root.style.setProperty("--bt-accent-bg-highlight", `rgba(${r}, ${g}, ${b}, 0.16)`);
+      root.style.setProperty("--bt-accent-bg-highlight-dark", `rgba(${r}, ${g}, ${b}, 0.22)`);
+      root.style.setProperty("--bt-accent-bg-quote", `rgba(${r}, ${g}, ${b}, 0.08)`);
+      root.style.setProperty("--bt-accent-bg-quote-dark", `rgba(${r}, ${g}, ${b}, 0.15)`);
+      root.style.setProperty("--bt-accent-underline", `rgba(${r}, ${g}, ${b}, 0.65)`);
+    } else {
+      root.style.removeProperty("--bt-accent-color");
+      root.style.removeProperty("--bt-accent-bg-highlight");
+      root.style.removeProperty("--bt-accent-bg-highlight-dark");
+      root.style.removeProperty("--bt-accent-bg-quote");
+      root.style.removeProperty("--bt-accent-bg-quote-dark");
+      root.style.removeProperty("--bt-accent-underline");
+    }
   }
 
   function applyThemeToExistingNodes(theme) {
@@ -877,6 +925,7 @@
   async function init() {
     const stored = await chrome.storage.local.get(DEFAULT_SETTINGS);
     settings = { ...DEFAULT_SETTINGS, ...stored };
+    applyCustomColors(settings.textColor, settings.accentColor);
 
     if (isTopFrame) {
       window.addEventListener("pagehide", () => {
@@ -932,6 +981,9 @@
     }
     if (changes.styleTheme) {
       applyThemeToExistingNodes(changes.styleTheme.newValue);
+    }
+    if (changes.textColor || changes.accentColor) {
+      applyCustomColors(settings.textColor, settings.accentColor);
     }
   });
 
