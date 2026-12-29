@@ -94,6 +94,19 @@ function renderColorControls() {
   accentRow.classList.toggle("muted", theme === "subtle");
   accentRow.title = theme === "subtle" ? "「简约弱化」样式仅生效文字色" : "";
 
+  const summaryTextDot = $("summary-text-dot");
+  summaryTextDot.classList.toggle("hidden", !textColor);
+  if (textColor) {
+    summaryTextDot.style.backgroundColor = textColor;
+  }
+
+  const summaryAccentDot = $("summary-accent-dot");
+  const showAccentDot = Boolean(accentColor && theme !== "subtle");
+  summaryAccentDot.classList.toggle("hidden", !showAccentDot);
+  if (showAccentDot) {
+    summaryAccentDot.style.backgroundColor = accentColor;
+  }
+
   const preview = $("style-preview-trans");
   preview.setAttribute("data-theme", theme);
   preview.style.color = textColor || "";
@@ -449,7 +462,9 @@ function bindEvents() {
     await savePartialSettings({ accentColor: normalizeHexColor(e.target.value) });
   });
 
-  $("reset-colors-btn").addEventListener("click", async () => {
+  $("reset-colors-btn").addEventListener("click", async (e) => {
+    e.preventDefault();
+    e.stopPropagation();
     clearTimeout(colorSaveTimer);
     await savePartialSettings({ textColor: "", accentColor: "" });
   });

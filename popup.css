@@ -246,18 +246,69 @@ body {
   background: #ffffff;
   border: 1px solid #e2e8f0;
   border-radius: 10px;
-  padding: 9px 11px;
+  padding: 8px 11px;
   margin-bottom: 12px;
 }
 
-.color-card-header {
+.color-card-summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
   font-size: 12px;
   font-weight: 600;
   color: #475569;
-  margin-bottom: 8px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.color-card-summary::-webkit-details-marker {
+  display: none;
+}
+
+.color-card-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.color-caret {
+  display: inline-block;
+  font-size: 11px;
+  color: #64748b;
+  transition: transform 0.15s ease;
+}
+
+.color-card[open] .color-caret {
+  transform: rotate(90deg);
+}
+
+.color-summary-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.summary-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid rgba(15, 23, 42, 0.18);
+  display: inline-block;
+}
+
+.color-card:not([open]) #reset-colors-btn {
+  display: none;
+}
+
+.color-card[open] .summary-dot {
+  display: none;
+}
+
+.color-card-body {
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px solid #f1f5f9;
 }
 
 .color-row {
