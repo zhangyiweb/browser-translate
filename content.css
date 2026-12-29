@@ -1,0 +1,133 @@
+/* Bilingual Translation Node */
+.bt-translation {
+  display: block;
+  margin-top: 0.35em;
+  margin-bottom: 0.15em;
+  font-size: 0.94em;
+  line-height: 1.65;
+  font-weight: 400;
+  font-style: normal;
+  letter-spacing: 0.01em;
+  word-break: break-word;
+  white-space: pre-wrap;
+  text-decoration: none;
+  box-sizing: border-box;
+  transition: opacity 0.2s ease;
+}
+
+/* Hide translations cleanly when toggled off */
+html[data-bt-hidden="true"] .bt-translation {
+  display: none !important;
+}
+
+/* Theme: subtle (default) */
+.bt-translation[data-bt-theme="subtle"] {
+  opacity: 0.84;
+}
+
+/* Theme: quote (left accent bar) */
+.bt-translation[data-bt-theme="quote"] {
+  border-left: 3px solid #3b82f6;
+  padding: 0.25em 0.65em;
+  background-color: rgba(59, 130, 246, 0.06);
+  border-radius: 0 4px 4px 0;
+}
+
+/* Theme: underline (dashed underline) */
+.bt-translation[data-bt-theme="underline"] {
+  text-decoration: underline dashed rgba(59, 130, 246, 0.55);
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1.2px;
+}
+
+/* Theme: highlight (soft tint) */
+.bt-translation[data-bt-theme="highlight"] {
+  padding: 0.2em 0.5em;
+  border-radius: 4px;
+  background-color: rgba(250, 204, 21, 0.14);
+}
+
+/* Loading state */
+.bt-translation.bt-loading {
+  display: block;
+  margin-top: 0.35em;
+  font-size: 13px;
+  line-height: 1.4;
+  font-weight: 400;
+  opacity: 0.72;
+}
+
+.bt-spinner {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  margin-right: 6px;
+  vertical-align: -1px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: bt-spin 0.75s linear infinite;
+  opacity: 0.75;
+}
+
+/* Compact bilingual styling inside buttons & link-buttons */
+.bt-translation[data-bt-compact="true"] {
+  margin-top: 2px;
+  margin-bottom: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  font-size: 0.8em;
+  line-height: 1.25;
+  opacity: 0.9;
+}
+
+.bt-translation.bt-loading[data-bt-compact="true"] {
+  font-size: 11px;
+  line-height: 1.25;
+  margin-top: 2px;
+}
+
+html:not([data-bt-hidden="true"]) .bt-stack-host {
+  flex-direction: column !important;
+  justify-content: center !important;
+}
+
+html:not([data-bt-hidden="true"]) .bt-inline-host {
+  display: inline-block !important;
+  vertical-align: middle;
+  text-align: center;
+}
+
+/* Error state */
+.bt-translation.bt-error {
+  display: block;
+  margin-top: 0.35em;
+  color: #dc2626;
+  font-size: 13px;
+  line-height: 1.45;
+  font-weight: 400;
+  opacity: 0.92;
+  cursor: pointer;
+}
+
+.bt-translation.bt-error:hover {
+  text-decoration: underline;
+}
+
+@keyframes bt-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  .bt-translation[data-bt-theme="quote"] {
+    background-color: rgba(96, 165, 250, 0.12);
+    border-left-color: #60a5fa;
+  }
+
+  .bt-translation[data-bt-theme="highlight"] {
+    background-color: rgba(250, 204, 21, 0.16);
+  }
+}

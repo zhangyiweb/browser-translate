@@ -1,0 +1,11 @@
+# Build artifacts & extension signing keys
+dist/
+*.pem
+*.crx
+*.zip
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

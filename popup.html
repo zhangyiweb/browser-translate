@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>双语沉浸翻译</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="header">
+        <div class="brand">
+          <div class="logo">译</div>
+          <div>
+            <h1>双语沉浸翻译</h1>
+            <p class="subtitle">自定义 OpenAI 大模型</p>
+          </div>
+        </div>
+        <nav class="tabs" role="tablist">
+          <button class="tab active" data-tab="control" type="button">控制</button>
+          <button class="tab" data-tab="settings" type="button">接口配置</button>
+        </nav>
+      </header>
+
+      <!-- Tab 1: Control -->
+      <section id="tab-control" class="panel active">
+        <div id="config-warning" class="banner banner-warn hidden">
+          <span>尚未配置 API 密钥或自定义地址，请先前往「接口配置」。</span>
+          <button id="go-config-btn" class="link-btn" type="button">去配置</button>
+        </div>
+
+        <div id="page-notice" class="banner banner-warn hidden"></div>
+
+        <div class="action-group">
+          <button id="toggle-btn" class="btn btn-primary" type="button">
+            翻译当前页面
+          </button>
+          <button id="retranslate-btn" class="btn btn-secondary" type="button" title="忽略页面已有译文并重新翻译">
+            重译
+          </button>
+        </div>
+
+        <div id="page-status" class="banner hidden"></div>
+
+        <div class="token-card">
+          <div class="token-card-header">
+            <span>Token 消耗统计</span>
+            <button id="reset-tokens-btn" class="link-btn" type="button">清零累计</button>
+          </div>
+          <div class="token-grid">
+            <div class="token-box">
+              <div class="token-label">本页消耗</div>
+              <div class="token-value" id="page-total-tokens">0</div>
+              <div class="token-sub" id="page-tokens-detail">输入 0 · 输出 0</div>
+            </div>
+            <div class="token-box">
+              <div class="token-label">累计消耗</div>
+              <div class="token-value" id="all-total-tokens">0</div>
+              <div class="token-sub" id="all-tokens-detail">输入 0 · 输出 0</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="section-label">译文样式</div>
+        <div class="theme-grid" id="theme-grid">
+          <button class="theme-chip" data-theme="highlight" type="button">柔和底色</button>
+          <button class="theme-chip" data-theme="subtle" type="button">简约弱化</button>
+          <button class="theme-chip" data-theme="quote" type="button">左侧竖线</button>
+          <button class="theme-chip" data-theme="underline" type="button">虚线标记</button>
+        </div>
+
+        <div class="divider"></div>
+
+        <label class="switch-row">
+          <div>
+            <div class="switch-title">自动翻译英文网页</div>
+            <div class="switch-desc">打开英文网页时自动在段落下方显示中文</div>
+          </div>
+          <input type="checkbox" id="auto-translate-toggle" />
+          <span class="slider"></span>
+        </label>
+
+        <label class="switch-row" id="exclude-host-row">
+          <div>
+            <div class="switch-title">当前网站不自动翻译</div>
+            <div class="switch-desc" id="current-host-label">-</div>
+          </div>
+          <input type="checkbox" id="exclude-host-toggle" />
+          <span class="slider"></span>
+        </label>
+
+        <div class="shortcut-tip">
+          快捷键 <kbd>Alt</kbd> + <kbd>T</kbd> 或右键菜单也可随时切换翻译
+        </div>
+      </section>
+
+      <!-- Tab 2: Settings -->
+      <section id="tab-settings" class="panel">
+        <div class="field">
+          <label for="api-endpoint">OpenAI 接口地址 (Endpoint)</label>
+          <input
+            type="url"
+            id="api-endpoint"
+            placeholder="请输入接口地址"
+            autocomplete="off"
+          />
+          <div class="field-hint" id="resolved-url-hint"></div>
+        </div>
+
+        <div class="field">
+          <label for="api-key">API 密钥 (API Key)</label>
+          <div class="input-with-btn">
+            <input
+              type="password"
+              id="api-key"
+              placeholder="请输入 API 密钥（免密钥服务可留空）"
+              autocomplete="off"
+            />
+            <button id="toggle-key-vis" class="icon-btn" type="button" title="显示/隐藏密钥">
+              显
+            </button>
+          </div>
+        </div>
+
+        <div class="field model-field">
+          <div class="label-row">
+            <label for="model-name">模型名称 (Model)</label>
+            <button id="fetch-models-btn" class="link-btn" type="button">拉取模型列表</button>
+          </div>
+          <div class="input-with-btn">
+            <input
+              type="text"
+              id="model-name"
+              placeholder="请输入或拉取模型名称"
+              autocomplete="off"
+            />
+            <button
+              id="toggle-model-dropdown"
+              class="icon-btn hidden"
+              type="button"
+              title="展开/收起模型列表"
+            >
+              ▾
+            </button>
+          </div>
+          <div id="model-dropdown" class="model-dropdown hidden">
+            <div class="model-dropdown-header">
+              <input
+                type="text"
+                id="model-filter-input"
+                placeholder="搜索过滤模型..."
+                autocomplete="off"
+              />
+              <span id="model-count-badge" class="model-count">0</span>
+            </div>
+            <div id="model-list" class="model-list"></div>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="label-row">
+            <label for="system-prompt">系统提示词 (System Prompt)</label>
+            <button id="reset-prompt-btn" class="link-btn" type="button">恢复默认</button>
+          </div>
+          <textarea id="system-prompt" rows="3"></textarea>
+        </div>
+
+        <details class="advanced">
+          <summary>高级参数与缓存</summary>
+          <div class="advanced-grid">
+            <div class="field">
+              <label for="concurrency">并发请求数</label>
+              <input type="number" id="concurrency" min="1" max="10" step="1" />
+            </div>
+            <div class="field">
+              <label for="batch-size">每批段落数</label>
+              <input type="number" id="batch-size" min="1" max="10" step="1" />
+            </div>
+            <div class="field">
+              <label for="temperature">Temperature</label>
+              <input type="number" id="temperature" min="0" max="1" step="0.1" />
+            </div>
+          </div>
+          <button id="clear-cache-btn" class="btn btn-ghost btn-sm" type="button">
+            清空内存翻译缓存
+          </button>
+        </details>
+
+        <div id="settings-feedback" class="banner hidden"></div>
+
+        <div class="action-group">
+          <button id="test-btn" class="btn btn-secondary" type="button">测试连接</button>
+          <button id="save-btn" class="btn btn-primary" type="button">保存配置</button>
+        </div>
+      </section>
+    </div>
+
+    <script src="popup.js"></script>
+  </body>
+</html>
