@@ -5,6 +5,7 @@ const DEFAULT_SETTINGS = {
   systemPrompt:
     "你是一名专业的中英双语翻译专家。请将用户提供的英文内容准确、自然、流畅地翻译为简体中文。保留专有名词、技术术语、代码标识符和数字的准确性，不要添加解释、注释或多余内容，只输出译文。",
   autoTranslate: false,
+  selectionTranslate: true,
   styleTheme: "highlight",
   textColor: "",
   accentColor: "",
@@ -259,6 +260,7 @@ function renderSettingsForm() {
   $("batch-size").value = settings.batchSize ?? 1;
   $("temperature").value = settings.temperature ?? 0.2;
 
+  $("selection-translate-toggle").checked = settings.selectionTranslate !== false;
   $("auto-translate-toggle").checked = Boolean(settings.autoTranslate);
 
   document.querySelectorAll(".theme-chip").forEach((chip) => {
@@ -467,6 +469,10 @@ function bindEvents() {
     e.stopPropagation();
     clearTimeout(colorSaveTimer);
     await savePartialSettings({ textColor: "", accentColor: "" });
+  });
+
+  $("selection-translate-toggle").addEventListener("change", async (e) => {
+    await savePartialSettings({ selectionTranslate: e.target.checked });
   });
 
   $("auto-translate-toggle").addEventListener("change", async (e) => {

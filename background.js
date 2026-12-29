@@ -5,6 +5,7 @@ const DEFAULT_SETTINGS = {
   systemPrompt:
     "你是一名专业的中英双语翻译专家。请将用户提供的英文内容准确、自然、流畅地翻译为简体中文。保留专有名词、技术术语、代码标识符和数字的准确性，不要添加解释、注释或多余内容，只输出译文。",
   autoTranslate: false,
+  selectionTranslate: true,
   styleTheme: "highlight", // highlight | subtle | quote | underline
   textColor: "",
   accentColor: "",
@@ -743,6 +744,185 @@ async function translateBatch(texts, settings, signal) {
   return { translations: results, usage: totalUsage };
 }
 
+function parseLooseJsonObject(raw) {
+  let cleaned = stripThinkingTags(raw).trim();
+  const fenceMatch = cleaned.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
+  if (fenceMatch) {
+    cleaned = fenceMatch[1].trim();
+  }
+  try {
+    const parsed = JSON.parse(cleaned);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      return parsed;
+    }
+  } catch {
+    const objStart = cleaned.indexOf("{");
+    const objEnd = cleaned.lastIndexOf("}");
+    if (objStart !== -1 && objEnd > objStart) {
+      try {
+        const parsed = JSON.parse(cleaned.slice(objStart, objEnd + 1));
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          return parsed;
+        }
+      } catch {
+        // ignore
+      }
+    }
+  }
+  return null;
+}
+
+async function querySelectionWithLLM({ text, context = "", mode = "translate", forceRefresh = false }, settings) {
+  const cleanText = String(text || "").trim();
+  const cleanContext = String(context || "").trim().slice(0, 600);
+  if (!cleanText) {
+    throw new Error("未检测到选中的文本");
+  }
+  if (!settings.apiEndpoint?.trim() || !settings.model?.trim()) {
+    throw new Error("尚未配置接口地址或模型名称，请先点击浏览器右上角 ZY Translate 图标完成配置");
+  }
+
+  const normalizedMode = mode === "explain" ? "explain" : "translate";
+  const cacheKey = `__sel::${normalizedMode}::${cleanText}::${cleanContext.slice(0, 180)}`;
+  const start = Date.now();
+
+  if (!forceRefresh) {
+    const cached = cacheGet(settings.model, cacheKey);
+    if (cached && typeof cached === "object") {
+      return {
+        mode: normalizedMode,
+        data: cached,
+        usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+        latencyMs: 0,
+        cached: true
+      };
+    }
+  }
+
+  const cjkCount = (cleanText.match(/[\u4e00-\u9fff]/g) || []).length;
+  const latinCount = (cleanText.match(/[A-Za-z]/g) || []).length;
+  const isMostlyChinese = cjkCount >= 2 && cjkCount > latinCount;
+  const wordCount = cleanText.split(/\s+/).filter(Boolean).length;
+  const isShortEnglishTerm = !isMostlyChinese && wordCount <= 4 && cleanText.length <= 48;
+
+  let systemContent = "";
+  let userContent = "";
+
+  if (normalizedMode === "translate") {
+    systemContent = `你是专业、精准的中英双语词典与翻译助手。
+请严格返回一个合法 JSON 对象（不要包含 Markdown 代码块或多余说明），字段如下：
+{
+  "translation": "最贴合当前语境的自然译文（外文译为简体中文；中文译为地道英文）",
+  "phonetic": "${
+    isShortEnglishTerm
+      ? "如果是英文单词或常见短语，给出音标与词性（例如 /ˈkɒntekst/ n.）；否则为空字符串"
+      : "空字符串"
+  }",
+  "alternatives": ${
+    isShortEnglishTerm
+      ? '["1~3个简洁的常见释义或近义词，若无则为空数组"]'
+      : "[]"
+  }
+}`;
+    userContent = cleanContext
+      ? `选中内容：\n${cleanText}\n\n所在上下文（仅作语境参考，只翻译「选中内容」）：\n${cleanContext}`
+      : `请翻译以下内容：\n${cleanText}`;
+  } else {
+    systemContent = `你是资深语言学与双语阅读导师，擅长结合上下文做清晰、透彻、不啰嗦的「语境精讲」。
+请严格返回一个合法 JSON 对象（不要包含 Markdown 代码块或多余说明），字段如下：
+{
+  "translation": "结合当前上下文最准确自然的译文（外文译简体中文；中文给出地道英文译法）",
+  "contextMeaning": "2~3句清晰易懂的中文讲解：结合上下文说明这句话/这个表达在此处真正传达的意思、语气或隐含含义",
+  "keyPoints": [
+    { "term": "关键词/短语/语法点", "note": "在当前语境下的含义、熟词僻义、固定搭配或长难句主干拆解（简明扼要）" }
+  ],
+  "example": "可选：1句简短实用的双语例句（如无必要可留空字符串）"
+}
+要求：keyPoints 提炼 2~4 个最有价值的亮点即可，重点突出、拒绝废话。`;
+    userContent = cleanContext
+      ? `请结合上下文精讲以下选中内容：\n\n【选中内容】\n${cleanText}\n\n【所在上下文】\n${cleanContext}`
+      : `请精讲以下内容：\n\n【选中内容】\n${cleanText}`;
+  }
+
+  const messages = [
+    { role: "system", content: systemContent },
+    { role: "user", content: userContent }
+  ];
+
+  const { text: raw, usage } = await callOpenAIChat(settings, messages, {
+    timeoutMs: normalizedMode === "explain" ? 40000 : 30000
+  });
+  recordCumulativeTokens(usage);
+
+  const parsed = parseLooseJsonObject(raw);
+  let data;
+
+  if (normalizedMode === "translate") {
+    if (parsed && typeof parsed.translation === "string" && parsed.translation.trim()) {
+      data = {
+        translation: parsed.translation.trim(),
+        phonetic: typeof parsed.phonetic === "string" ? parsed.phonetic.trim() : "",
+        alternatives: Array.isArray(parsed.alternatives)
+          ? parsed.alternatives
+              .filter((x) => typeof x === "string" && x.trim())
+              .map((x) => x.trim())
+              .slice(0, 4)
+          : []
+      };
+    } else {
+      data = {
+        translation: raw.trim(),
+        phonetic: "",
+        alternatives: []
+      };
+    }
+  } else {
+    if (
+      parsed &&
+      (typeof parsed.translation === "string" || typeof parsed.contextMeaning === "string")
+    ) {
+      data = {
+        translation: typeof parsed.translation === "string" ? parsed.translation.trim() : "",
+        contextMeaning:
+          typeof parsed.contextMeaning === "string" ? parsed.contextMeaning.trim() : "",
+        keyPoints: Array.isArray(parsed.keyPoints)
+          ? parsed.keyPoints
+              .filter(
+                (item) =>
+                  item &&
+                  typeof item === "object" &&
+                  (typeof item.term === "string" || typeof item.note === "string")
+              )
+              .map((item) => ({
+                term: String(item.term || "").trim(),
+                note: String(item.note || "").trim()
+              }))
+              .filter((item) => item.term || item.note)
+              .slice(0, 6)
+          : [],
+        example: typeof parsed.example === "string" ? parsed.example.trim() : ""
+      };
+    } else {
+      data = {
+        translation: "",
+        contextMeaning: raw.trim(),
+        keyPoints: [],
+        example: ""
+      };
+    }
+  }
+
+  cacheSet(settings.model, cacheKey, data);
+
+  return {
+    mode: normalizedMode,
+    data,
+    usage,
+    latencyMs: Date.now() - start,
+    cached: false
+  };
+}
+
 async function testConnection(customSettings) {
   const settings = { ...(await getSettings()), ...(customSettings || {}) };
   const start = Date.now();
@@ -1056,7 +1236,17 @@ chrome.runtime.onInstalled.addListener(async () => {
     chrome.contextMenus.create({
       id: "bt-toggle-translate",
       title: "ZY Translate：翻译/恢复当前页面",
-      contexts: ["page", "selection", "frame"]
+      contexts: ["page", "frame"]
+    });
+    chrome.contextMenus.create({
+      id: "bt-selection-translate",
+      title: "ZY Translate：划词翻译",
+      contexts: ["selection"]
+    });
+    chrome.contextMenus.create({
+      id: "bt-selection-explain",
+      title: "ZY Translate：语境精讲",
+      contexts: ["selection"]
     });
   });
 });
@@ -1071,8 +1261,26 @@ async function sendToggleToTab(tabId) {
 }
 
 chrome.contextMenus.onClicked.addListener((info, tab) => {
-  if (info.menuItemId === "bt-toggle-translate" && tab?.id) {
+  if (!tab?.id) return;
+  if (info.menuItemId === "bt-toggle-translate") {
     sendToggleToTab(tab.id);
+  } else if (
+    info.menuItemId === "bt-selection-translate" ||
+    info.menuItemId === "bt-selection-explain"
+  ) {
+    const mode = info.menuItemId === "bt-selection-explain" ? "explain" : "translate";
+    const options = typeof info.frameId === "number" ? { frameId: info.frameId } : undefined;
+    chrome.tabs
+      .sendMessage(
+        tab.id,
+        {
+          type: "OPEN_SELECTION_CARD",
+          mode,
+          text: info.selectionText || ""
+        },
+        options
+      )
+      .catch(() => {});
   }
 });
 
@@ -1235,6 +1443,23 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           recordTabTokens(sender.tab.id, usage);
         }
         sendResponse({ ok: true, translations, usage });
+      } catch (err) {
+        sendResponse({ ok: false, error: err.message || String(err) });
+      }
+    })();
+    return true;
+  }
+
+  if (message.type === "SELECTION_QUERY") {
+    (async () => {
+      try {
+        await ensureTabStatesLoaded();
+        const settings = await getSettings();
+        const result = await querySelectionWithLLM(message, settings);
+        if (sender?.tab?.id && result.usage?.totalTokens) {
+          recordTabTokens(sender.tab.id, result.usage);
+        }
+        sendResponse({ ok: true, ...result });
       } catch (err) {
         sendResponse({ ok: false, error: err.message || String(err) });
       }

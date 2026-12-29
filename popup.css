@@ -86,7 +86,7 @@ body {
 
 .panel {
   display: none;
-  padding: 10px 14px;
+  padding: 9px 14px;
 }
 
 .panel.active {
@@ -98,7 +98,7 @@ body {
   border: 1px solid #e2e8f0;
   border-radius: 10px;
   padding: 7px 10px;
-  margin-bottom: 9px;
+  margin-bottom: 7px;
 }
 
 .token-card-header {
@@ -147,7 +147,7 @@ body {
 .action-group {
   display: flex;
   gap: 8px;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 
 .btn {
@@ -221,7 +221,7 @@ body {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 6px;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 }
 
 .theme-chip {
@@ -247,7 +247,7 @@ body {
   border: 1px solid #e2e8f0;
   border-radius: 10px;
   padding: 6px 10px;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 }
 
 .color-card-summary {
@@ -454,7 +454,7 @@ body {
 .divider {
   height: 1px;
   background: #e2e8f0;
-  margin: 8px 0;
+  margin: 6px 0;
 }
 
 .switch-row {
@@ -462,7 +462,7 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 4px 0;
+  padding: 3.5px 0;
   cursor: pointer;
 }
 
@@ -515,7 +515,7 @@ body {
 }
 
 .shortcut-tip {
-  margin-top: 6px;
+  margin-top: 5px;
   text-align: center;
   font-size: 11px;
   color: #64748b;

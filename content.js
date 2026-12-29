@@ -93,7 +93,8 @@
     "[contenteditable='']",
     "[translate='no']",
     ".notranslate",
-    ".bt-translation"
+    ".bt-translation",
+    "#zy-selection-host"
   ].join(",");
 
   const isTopFrame = window === window.top;
