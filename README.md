@@ -43,6 +43,7 @@
 ```text
 .
 ├── manifest.json     # Chrome / Edge Manifest V3 扩展清单
+├── default-config.js # 默认大模型接口配置（留空则无默认值，填写即默认连接）
 ├── background.js     # Service Worker：OpenAI 接口调用、缓存、Token 统计与右键菜单
 ├── content.js        # 整页双语翻译内容脚本（DOM 扫描、可视区域按需翻译）
 ├── content.css       # 双语译文节点与自定义配色样式

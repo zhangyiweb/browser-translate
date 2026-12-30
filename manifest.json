@@ -36,6 +36,7 @@
         "file:///*"
       ],
       "js": [
+        "default-config.js",
         "content.js",
         "selection.js"
       ],

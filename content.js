@@ -2,6 +2,49 @@
   if (window.__BT_IMMERSIVE_LOADED__) return;
   window.__BT_IMMERSIVE_LOADED__ = true;
 
+  function getDefaultLlmConfig() {
+    const raw =
+      typeof ZY_DEFAULT_LLM_CONFIG !== "undefined" &&
+      ZY_DEFAULT_LLM_CONFIG &&
+      typeof ZY_DEFAULT_LLM_CONFIG === "object"
+        ? ZY_DEFAULT_LLM_CONFIG
+        : null;
+    return {
+      apiEndpoint: typeof raw?.apiEndpoint === "string" ? raw.apiEndpoint.trim() : "",
+      model: typeof raw?.model === "string" ? raw.model.trim() : "",
+      apiKey: typeof raw?.apiKey === "string" ? raw.apiKey.trim() : ""
+    };
+  }
+
+  function resolveSettings(stored) {
+    const fileLlm = getDefaultLlmConfig();
+    const merged = { ...DEFAULT_SETTINGS, ...(stored || {}) };
+
+    let useCustomApi;
+    if (typeof stored?.hasCustomApiConfig === "boolean") {
+      useCustomApi = stored.hasCustomApiConfig;
+    } else {
+      useCustomApi = Boolean(
+        (stored?.apiEndpoint || "").trim() ||
+          (stored?.model || "").trim() ||
+          (stored?.apiKey || "").trim()
+      );
+    }
+
+    if (useCustomApi) {
+      merged.apiEndpoint = typeof stored?.apiEndpoint === "string" ? stored.apiEndpoint : "";
+      merged.model = typeof stored?.model === "string" ? stored.model : "";
+      merged.apiKey = typeof stored?.apiKey === "string" ? stored.apiKey : "";
+    } else {
+      merged.apiEndpoint = fileLlm.apiEndpoint;
+      merged.model = fileLlm.model;
+      merged.apiKey = fileLlm.apiKey;
+    }
+
+    merged.hasCustomApiConfig = useCustomApi;
+    return merged;
+  }
+
   const DEFAULT_SETTINGS = {
     apiEndpoint: "",
     apiKey: "",
@@ -101,6 +144,7 @@
   let topHost = window.location.hostname || "local-file";
   let topLang = (document.documentElement.lang || "").toLowerCase();
 
+  let rawStoredSettings = {};
   let settings = { ...DEFAULT_SETTINGS };
   let isActive = false;
   let sessionId = 0;
@@ -924,8 +968,9 @@
   }
 
   async function init() {
-    const stored = await chrome.storage.local.get(DEFAULT_SETTINGS);
-    settings = { ...DEFAULT_SETTINGS, ...stored };
+    const stored = await chrome.storage.local.get(null);
+    rawStoredSettings = { ...stored };
+    settings = resolveSettings(rawStoredSettings);
     applyCustomColors(settings.textColor, settings.accentColor);
 
     if (isTopFrame) {
@@ -978,10 +1023,15 @@
   chrome.storage.onChanged.addListener((changes, areaName) => {
     if (areaName !== "local") return;
     for (const [key, change] of Object.entries(changes)) {
-      settings[key] = change.newValue;
+      if (change.newValue === undefined) {
+        delete rawStoredSettings[key];
+      } else {
+        rawStoredSettings[key] = change.newValue;
+      }
     }
+    settings = resolveSettings(rawStoredSettings);
     if (changes.styleTheme) {
-      applyThemeToExistingNodes(changes.styleTheme.newValue);
+      applyThemeToExistingNodes(settings.styleTheme);
     }
     if (changes.textColor || changes.accentColor) {
       applyCustomColors(settings.textColor, settings.accentColor);

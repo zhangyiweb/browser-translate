@@ -1,3 +1,46 @@
+function getDefaultLlmConfig() {
+  const raw =
+    typeof ZY_DEFAULT_LLM_CONFIG !== "undefined" &&
+    ZY_DEFAULT_LLM_CONFIG &&
+    typeof ZY_DEFAULT_LLM_CONFIG === "object"
+      ? ZY_DEFAULT_LLM_CONFIG
+      : null;
+  return {
+    apiEndpoint: typeof raw?.apiEndpoint === "string" ? raw.apiEndpoint.trim() : "",
+    model: typeof raw?.model === "string" ? raw.model.trim() : "",
+    apiKey: typeof raw?.apiKey === "string" ? raw.apiKey.trim() : ""
+  };
+}
+
+function resolveSettings(stored) {
+  const fileLlm = getDefaultLlmConfig();
+  const merged = { ...DEFAULT_SETTINGS, ...(stored || {}) };
+
+  let useCustomApi;
+  if (typeof stored?.hasCustomApiConfig === "boolean") {
+    useCustomApi = stored.hasCustomApiConfig;
+  } else {
+    useCustomApi = Boolean(
+      (stored?.apiEndpoint || "").trim() ||
+        (stored?.model || "").trim() ||
+        (stored?.apiKey || "").trim()
+    );
+  }
+
+  if (useCustomApi) {
+    merged.apiEndpoint = typeof stored?.apiEndpoint === "string" ? stored.apiEndpoint : "";
+    merged.model = typeof stored?.model === "string" ? stored.model : "";
+    merged.apiKey = typeof stored?.apiKey === "string" ? stored.apiKey : "";
+  } else {
+    merged.apiEndpoint = fileLlm.apiEndpoint;
+    merged.model = fileLlm.model;
+    merged.apiKey = fileLlm.apiKey;
+  }
+
+  merged.hasCustomApiConfig = useCustomApi;
+  return merged;
+}
+
 const DEFAULT_SETTINGS = {
   apiEndpoint: "",
   apiKey: "",
@@ -563,16 +606,50 @@ function bindEvents() {
     hideFeedback();
     closeModelDropdown();
     const form = readFormSettings();
-    if (!form.apiEndpoint) {
-      showFeedback("请填写 OpenAI 接口地址 (Endpoint)。", "err");
-      return;
+    const allApiEmpty = !form.apiEndpoint && !form.model && !form.apiKey;
+
+    if (!allApiEmpty) {
+      if (!form.apiEndpoint) {
+        showFeedback("请填写 OpenAI 接口地址 (Endpoint)。", "err");
+        return;
+      }
+      if (!form.model) {
+        showFeedback("请填写模型名称。", "err");
+        return;
+      }
     }
-    if (!form.model) {
-      showFeedback("请填写模型名称。", "err");
-      return;
+
+    const fileLlm = getDefaultLlmConfig();
+    const matchesFileDefault =
+      form.apiEndpoint === fileLlm.apiEndpoint &&
+      form.model === fileLlm.model &&
+      form.apiKey === fileLlm.apiKey;
+
+    const toSave = {
+      systemPrompt: form.systemPrompt,
+      concurrency: form.concurrency,
+      batchSize: form.batchSize,
+      temperature: form.temperature,
+      hasCustomApiConfig: !matchesFileDefault
+    };
+
+    if (matchesFileDefault) {
+      await chrome.storage.local.remove(["apiEndpoint", "apiKey", "model"]);
+      await chrome.storage.local.set(toSave);
+      settings = {
+        ...settings,
+        ...form,
+        hasCustomApiConfig: false
+      };
+      renderSettingsForm();
+    } else {
+      toSave.apiEndpoint = form.apiEndpoint;
+      toSave.apiKey = form.apiKey;
+      toSave.model = form.model;
+      await savePartialSettings(toSave);
     }
-    await savePartialSettings(form);
-    showFeedback("配置已保存！", "ok");
+
+    showFeedback(allApiEmpty ? "已清空接口配置！" : "配置已保存！", "ok");
     await refreshTabState();
   });
 
@@ -640,8 +717,8 @@ function bindEvents() {
 }
 
 async function init() {
-  const stored = await chrome.storage.local.get(DEFAULT_SETTINGS);
-  settings = { ...DEFAULT_SETTINGS, ...stored };
+  const stored = await chrome.storage.local.get(null);
+  settings = resolveSettings(stored);
   renderSettingsForm();
   bindEvents();
   await refreshTabState();

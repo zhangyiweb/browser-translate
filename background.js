@@ -1,3 +1,50 @@
+importScripts("default-config.js");
+
+const API_CONFIG_KEYS = ["apiEndpoint", "apiKey", "model"];
+
+function getDefaultLlmConfig() {
+  const raw =
+    typeof ZY_DEFAULT_LLM_CONFIG !== "undefined" &&
+    ZY_DEFAULT_LLM_CONFIG &&
+    typeof ZY_DEFAULT_LLM_CONFIG === "object"
+      ? ZY_DEFAULT_LLM_CONFIG
+      : null;
+  return {
+    apiEndpoint: typeof raw?.apiEndpoint === "string" ? raw.apiEndpoint.trim() : "",
+    model: typeof raw?.model === "string" ? raw.model.trim() : "",
+    apiKey: typeof raw?.apiKey === "string" ? raw.apiKey.trim() : ""
+  };
+}
+
+function resolveSettings(stored) {
+  const fileLlm = getDefaultLlmConfig();
+  const merged = { ...DEFAULT_SETTINGS, ...(stored || {}) };
+
+  let useCustomApi;
+  if (typeof stored?.hasCustomApiConfig === "boolean") {
+    useCustomApi = stored.hasCustomApiConfig;
+  } else {
+    useCustomApi = Boolean(
+      (stored?.apiEndpoint || "").trim() ||
+        (stored?.model || "").trim() ||
+        (stored?.apiKey || "").trim()
+    );
+  }
+
+  if (useCustomApi) {
+    merged.apiEndpoint = typeof stored?.apiEndpoint === "string" ? stored.apiEndpoint : "";
+    merged.model = typeof stored?.model === "string" ? stored.model : "";
+    merged.apiKey = typeof stored?.apiKey === "string" ? stored.apiKey : "";
+  } else {
+    merged.apiEndpoint = fileLlm.apiEndpoint;
+    merged.model = fileLlm.model;
+    merged.apiKey = fileLlm.apiKey;
+  }
+
+  merged.hasCustomApiConfig = useCustomApi;
+  return merged;
+}
+
 const DEFAULT_SETTINGS = {
   apiEndpoint: "",
   apiKey: "",
@@ -353,8 +400,8 @@ function extractModelsFromPayload(data) {
 }
 
 async function getSettings() {
-  const stored = await chrome.storage.local.get(DEFAULT_SETTINGS);
-  return { ...DEFAULT_SETTINGS, ...stored };
+  const stored = await chrome.storage.local.get(null);
+  return resolveSettings(stored);
 }
 
 // Keep MV3 Service Worker alive while active network requests are running
@@ -1222,14 +1269,43 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
 // Context menu & installation setup
 chrome.runtime.onInstalled.addListener(async () => {
   const existing = await chrome.storage.local.get(null);
+  const fileLlm = getDefaultLlmConfig();
   const toSet = {};
+  const toRemove = [];
+
   for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) {
+    if (API_CONFIG_KEYS.includes(k)) continue;
     if (existing[k] === undefined) {
       toSet[k] = v;
     }
   }
+
+  if (typeof existing.hasCustomApiConfig !== "boolean") {
+    const storedEndpoint =
+      typeof existing.apiEndpoint === "string" ? existing.apiEndpoint.trim() : "";
+    const storedModel = typeof existing.model === "string" ? existing.model.trim() : "";
+    const storedKey = typeof existing.apiKey === "string" ? existing.apiKey.trim() : "";
+    const hasStoredApi = Boolean(storedEndpoint || storedModel || storedKey);
+    const matchesFileDefault =
+      storedEndpoint === fileLlm.apiEndpoint &&
+      storedModel === fileLlm.model &&
+      storedKey === fileLlm.apiKey;
+
+    if (!hasStoredApi || matchesFileDefault) {
+      toSet.hasCustomApiConfig = false;
+      for (const k of API_CONFIG_KEYS) {
+        if (existing[k] !== undefined) toRemove.push(k);
+      }
+    } else {
+      toSet.hasCustomApiConfig = true;
+    }
+  }
+
   if (Object.keys(toSet).length > 0) {
     await chrome.storage.local.set(toSet);
+  }
+  if (toRemove.length > 0) {
+    await chrome.storage.local.remove(toRemove);
   }
 
   chrome.contextMenus.removeAll(() => {
