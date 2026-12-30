@@ -4,6 +4,9 @@ dist/
 *.crx
 *.zip
 
+# Local default LLM config (contains API endpoint / key)
+default-config.js
+
 # OS & editor files
 .DS_Store
 Thumbs.db
